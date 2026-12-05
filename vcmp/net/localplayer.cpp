@@ -528,7 +528,9 @@ void CLocalPlayer::Say(PCHAR szText)
 		return;
 	}
 
-	BYTE byteTextLen = strlen(szText);
+	size_t textLength = strlen(szText);
+	if (textLength > 255) textLength = 255;
+	BYTE byteTextLen = static_cast<BYTE>(textLength);
 
 	RakNet::BitStream bsSend;
 	bsSend.Write(byteTextLen);
