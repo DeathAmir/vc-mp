@@ -70,11 +70,18 @@ void ClientJoin(PCHAR Data, int iBitLength, PlayerID sender)
 	}
 
 	bsData.Read(byteNickLen);
-	bsData.Read(szPlayerName,byteNickLen);
+	if (byteNickLen >= sizeof(szPlayerName)) {
+		byteRejectReason = REJECT_REASON_BAD_NICKNAME;
+		bsReject.Write(byteRejectReason);
+		pRak->RPC("ConnectionRejected", &bsReject, HIGH_PRIORITY, RELIABLE, 0, sender, FALSE, FALSE);
+		return;
+	}
+
+	bsData.Read(szPlayerName, byteNickLen);
 	szPlayerName[byteNickLen] = '\0';
 
 	FilterInvalidNickChars(szPlayerName);
-	byteNickLen = strlen(szPlayerName);
+	byteNickLen = static_cast<BYTE>(strlen(szPlayerName));
 
 	if(byteNickLen==0 || byteNickLen > 16 || pPlayerPool->IsNickInUse(szPlayerName)) {
 		byteRejectReason = REJECT_REASON_BAD_NICKNAME;
