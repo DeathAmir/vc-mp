@@ -57,7 +57,7 @@ target_include_directories(rcon PRIVATE
   "${CMAKE_SOURCE_DIR}/server"
   "${CMAKE_SOURCE_DIR}/raknet"
 )
-target_compile_definitions(rcon PRIVATE WIN32 _WIN32 _CONSOLE NDEBUG)
+target_compile_definitions(rcon PRIVATE WIN32 _WIN32 _CONSOLE NDEBUG MAX_PLAYERS=50 MAX_PLAYER_NAME=24)
 target_compile_options(rcon PRIVATE /W3 /EHsc)
 target_link_libraries(rcon PRIVATE wsock32)
 
