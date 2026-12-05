@@ -222,7 +222,7 @@ void CLaunch3Dlg::OnLaunch()
 	}
 
 	sprintf_s(szParams, sizeof(szParams), "-c -h %s -p %s -n %s", szServerIP, szPort, szNick);
-	if (szPassword[0] != '\\0') {
+	if (szPassword[0] != '\0') {
 		strcat_s(szParams, sizeof(szParams), " -z ");
 		strcat_s(szParams, sizeof(szParams), szPassword);
 	}
