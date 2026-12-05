@@ -196,69 +196,45 @@ void CLaunch3Dlg::OnChangeNick()
 	
 }
 
-void CLaunch3Dlg::OnLaunch() 
+void CLaunch3Dlg::OnLaunch()
 {
-	char szParams[1024];
-	char szNick[32];
-	char szServerIP[256];
-	char szPort[32];
-	char szPassword[32];
+	char szParams[1024] = { 0 };
+	char szNick[32] = { 0 };
+	char szServerIP[256] = { 0 };
+	char szPort[32] = { 0 };
+	char szPassword[32] = { 0 };
 
-	GetDlgItemText(IDC_NICK,szNick,256);
-	GetDlgItemText(IDC_SERVER_IP,szServerIP,256);
-	GetDlgItemText(IDC_PORT,szPort,256);
+	GetDlgItemText(IDC_NICK, szNick, sizeof(szNick));
+	GetDlgItemText(IDC_SERVER_IP, szServerIP, sizeof(szServerIP));
+	GetDlgItemText(IDC_PORT, szPort, sizeof(szPort));
+	GetDlgItemText(IDC_SERVER_PASSWORD, szPassword, sizeof(szPassword));
 
-	HKEY hKey=0;
-	RegOpenKeyEx(HKEY_LOCAL_MACHINE,"Software\\VCMP",0,KEY_WRITE,&hKey);
-
-	if(!hKey) {
-		RegCreateKey(HKEY_LOCAL_MACHINE,"Software\\VCMP",&hKey);
-	}
-	
-	if(hKey) {
-		char szNick[256];
-		char szServerIP[256];
-		char szPort[256];
-
-		DWORD dwSize=256;
-		DWORD dwType=REG_SZ;
-
-		GetDlgItemText(IDC_NICK,szNick,32);
-		RegSetValueEx(hKey,"nick",0,dwType,(PUCHAR)szNick,dwSize);
-
-		dwSize=256;
-		dwType=REG_SZ;
-
-		GetDlgItemText(IDC_SERVER_IP,szServerIP,256);
-		RegSetValueEx(hKey,"server",0,dwType,(PUCHAR)szServerIP,dwSize);
-			
-		dwSize=256;
-		dwType=REG_SZ;
-
-		GetDlgItemText(IDC_PORT,szPort,256);
-		RegSetValueEx(hKey,"port",0,dwType,(PUCHAR)szPort,dwSize);
-
+	HKEY hKey = NULL;
+	if (RegCreateKeyExA(HKEY_CURRENT_USER, "Software\\VCMP", 0, NULL, 0,
+		KEY_WRITE, NULL, &hKey, NULL) == ERROR_SUCCESS) {
+		const DWORD nickSize = static_cast<DWORD>(strlen(szNick) + 1);
+		const DWORD serverSize = static_cast<DWORD>(strlen(szServerIP) + 1);
+		const DWORD portSize = static_cast<DWORD>(strlen(szPort) + 1);
+		RegSetValueExA(hKey, "nick", 0, REG_SZ, reinterpret_cast<const BYTE*>(szNick), nickSize);
+		RegSetValueExA(hKey, "server", 0, REG_SZ, reinterpret_cast<const BYTE*>(szServerIP), serverSize);
+		RegSetValueExA(hKey, "port", 0, REG_SZ, reinterpret_cast<const BYTE*>(szPort), portSize);
 		RegCloseKey(hKey);
 	}
 
-	sprintf(szParams,"-c -h %s -p %s -n %s",szServerIP,szPort,szNick);
-	
-	GetDlgItemText(IDC_SERVER_PASSWORD,szPassword,32);
-
-	if(strlen(szPassword) > 0) {
-		strcat(szParams," -z ");
-		strcat(szParams,szPassword);
+	sprintf_s(szParams, sizeof(szParams), "-c -h %s -p %s -n %s", szServerIP, szPort, szNick);
+	if (szPassword[0] != '\\0') {
+		strcat_s(szParams, sizeof(szParams), " -z ");
+		strcat_s(szParams, sizeof(szParams), szPassword);
 	}
 
-	char szGtaExe[1024];
-	sprintf(szGtaExe,"%sgta-vc.exe",GetAppPath());
+	char szGtaExe[1024] = { 0 };
+	const CString appPath = GetAppPath();
+	sprintf_s(szGtaExe, sizeof(szGtaExe), "%sgta-vc.exe", static_cast<LPCSTR>(appPath));
 
-	int x = (int)::ShellExecute(0,"open",szGtaExe,szParams,GetAppPath(),NULL);
-
-	if(x==ERROR_FILE_NOT_FOUND || x==ERROR_PATH_NOT_FOUND) {
-		MessageBox("Couldn't launch gta-vc.exe.\nDid you install vc-mp to your Vice City directory?");
+	const HINSTANCE result = ::ShellExecuteA(NULL, "open", szGtaExe, szParams, appPath, SW_SHOWNORMAL);
+	if (reinterpret_cast<INT_PTR>(result) <= 32) {
+		MessageBox("Couldn't launch gta-vc.exe. Install VC-MP in your Vice City directory.");
 	}
-
 }
 
 void CLaunch3Dlg::OnButton2() 
@@ -276,7 +252,7 @@ void CLaunch3Dlg::OnStartServer()
 {
 	char szServerConfig[256];
 	GetDlgItemText(IDC_SERVER_CONFIG,szServerConfig,256);
-	ShellExecute(m_hWnd, "open","vcmp-svr.exe", szServerConfig, NULL, SW_SHOWNORMAL);
+	ShellExecute(m_hWnd, "open", "vcmp-svr.exe", szServerConfig, GetAppPath(), SW_SHOWNORMAL);
 }
 
 void CLaunch3Dlg::OnButton3() 
@@ -291,5 +267,5 @@ void CLaunch3Dlg::OnButton3()
 	GetDlgItemText(IDC_SERVER_PASS_ADMIN,szRConPass,256);
 
 	sprintf(szCated,"%s %s %s",szRConHost,szRConPort,szRConPass);
-	ShellExecute(m_hWnd, "open","rcon.exe", szCated, NULL, SW_SHOWNORMAL);
+	ShellExecute(m_hWnd, "open", "rcon.exe", szCated, GetAppPath(), SW_SHOWNORMAL);
 }
