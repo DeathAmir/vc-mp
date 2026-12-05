@@ -3,12 +3,6 @@ name: VC-MP Legacy Win32 Build
 on:
   push:
     branches: [master]
-    paths:
-      - "**.cpp"
-      - "**.h"
-      - "**.dsp"
-      - "**.dsw"
-      - ".github/workflows/**"
   pull_request:
     branches: [master]
   workflow_dispatch:
@@ -23,24 +17,12 @@ concurrency:
 jobs:
   build:
     runs-on: windows-2022
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
         with:
           submodules: recursive
-
-      - name: Locate Visual Studio
-        id: vs
-        shell: pwsh
-        run: |
-          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-          $install = & $vswhere -latest -products '*' -requires Microsoft.Component.MSBuild -property installationPath
-          if (-not $install) { throw "Visual Studio with MSBuild was not found." }
-          $devenv = Join-Path $install "Common7\IDE\devenv.com"
-          if (-not (Test-Path $devenv)) { throw "Visual Studio IDE is required to upgrade the legacy VC6 workspace." }
-          "install=$install" >> $env:GITHUB_OUTPUT
-          "devenv=$devenv" >> $env:GITHUB_OUTPUT
 
       - name: Prepare matching RakNet dependency
         shell: pwsh
@@ -48,7 +30,7 @@ jobs:
           $dependency = Join-Path $env:RUNNER_TEMP "vcmp-raknet"
           $raknetCommit = "aa81afa82f5c25d70a29f44ca877c66a3a0f6dcd"
           git clone --filter=blob:none --no-checkout https://github.com/jack9267/vcmpserver.git $dependency
-          if ($LASTEXITCODE -ne 0) { throw "Could not clone the VC:MP-compatible RakNet source." }
+          if ($LASTEXITCODE -ne 0) { throw "Could not clone the VC-MP-compatible RakNet source." }
           git -C $dependency fetch --depth 1 origin $raknetCommit
           if ($LASTEXITCODE -ne 0) { throw "Could not fetch the pinned RakNet revision." }
           git -C $dependency checkout --detach FETCH_HEAD
@@ -84,49 +66,37 @@ jobs:
 
           New-Item -ItemType Directory -Force "raknet" | Out-Null
           Copy-Item "$source\*" "raknet" -Recurse -Force
-          Write-Host "Installed the pinned RakNet revision $raknetCommit."
-          Write-Host "Verified VC-MP packet IDs and legacy source files."
+          Write-Host "Installed pinned RakNet revision $raknetCommit."
 
-      - name: Upgrade Visual C++ 6 workspace
+      - name: Configure Win32 build
         shell: pwsh
         run: |
-          $devenv = "${{ steps.vs.outputs.devenv }}"
-          & $devenv /Upgrade "$env:GITHUB_WORKSPACE\vcmp.dsw"
-          if ($LASTEXITCODE -ne 0) { throw "Visual Studio could not upgrade vcmp.dsw (exit $LASTEXITCODE)." }
-          $solution = Join-Path $env:GITHUB_WORKSPACE "vcmp.sln"
-          if (-not (Test-Path $solution)) {
-            $solution = Get-ChildItem -Path . -Filter "*.sln" -Recurse | Select-Object -First 1 -ExpandProperty FullName
+          cmake -S . -B build -A Win32 -DCMAKE_CONFIGURATION_TYPES=Release
+          if ($LASTEXITCODE -ne 0) { throw "CMake configuration failed (exit $LASTEXITCODE)." }
+
+      - name: Build VC-MP targets
+        shell: pwsh
+        run: |
+          cmake --build build --config Release --parallel 4 --verbose
+          if ($LASTEXITCODE -ne 0) { throw "VC-MP Win32 build failed (exit $LASTEXITCODE)." }
+
+      - name: Verify build outputs
+        shell: pwsh
+        run: |
+          $out = "build/artifacts"
+          $expected = @("vcmp-svr.exe", "rcon.exe", "vcmp.flt")
+          foreach ($name in $expected) {
+            $file = Join-Path $out $name
+            if (-not (Test-Path $file)) { throw "Expected build output was not produced: $name" }
+            $item = Get-Item $file
+            if ($item.Length -le 0) { throw "Build output is empty: $name" }
+            Write-Host "$($item.Name): $($item.Length) bytes"
           }
-          if (-not $solution) { throw "Workspace upgrade did not produce a solution file." }
-          "solution=$solution" >> $env:GITHUB_ENV
-          Write-Host "Upgraded solution: $solution"
-
-      - name: Build Release Win32
-        shell: pwsh
-        run: |
-          $msbuild = Join-Path "${{ steps.vs.outputs.install }}" "MSBuild\Current\Bin\MSBuild.exe"
-          & $msbuild "$env:solution" /m /p:Configuration=Release /p:Platform=Win32 /p:WindowsTargetPlatformVersion=10.0 /verbosity:minimal /nologo
-          if ($LASTEXITCODE -ne 0) { throw "VC-MP Release Win32 build failed (exit $LASTEXITCODE)." }
-
-      - name: Collect binaries
-        shell: pwsh
-        run: |
-          $out = "artifacts"
-          New-Item -ItemType Directory -Force $out | Out-Null
-          $patterns = @("vc-mp.flt", "vcmp.flt", "vcmp-svr.exe", "server.exe", "rcon.exe", "vc-mp.exe", "launch3.exe")
-          foreach ($pattern in $patterns) {
-            Get-ChildItem -Path . -Filter $pattern -File -Recurse -ErrorAction SilentlyContinue |
-              Where-Object { $_.FullName -notmatch "\\artifacts\\" } |
-              Copy-Item -Destination $out -Force
-          }
-          $binaries = Get-ChildItem $out -File
-          if ($binaries.Count -eq 0) { throw "Build completed but no expected VC-MP binaries were produced." }
-          $binaries | ForEach-Object { Write-Host "$($_.Name) $($_.Length) bytes" }
 
       - name: Upload Win32 binaries
         uses: actions/upload-artifact@v4
         with:
           name: vc-mp-win32-release
-          path: artifacts/*
+          path: build/artifacts/*
           if-no-files-found: error
           retention-days: 14
