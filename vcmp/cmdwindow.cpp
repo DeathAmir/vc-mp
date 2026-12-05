@@ -39,17 +39,21 @@ CCmdWindow::CCmdWindow(IDirect3DDevice8 *pD3DDevice)
 	m_pD3DFont			= NULL;
 	m_iCmdCount			= 0;
 
-	if(pD3DDevice) {
-		m_pD3DFont = new CD3DFont(CHAT_FONT,CHAT_FONT_SIZE+4,0);
+	if (pD3DDevice) {
+		m_pD3DFont = new CD3DFont(CHAT_FONT, CHAT_FONT_SIZE + 4, 0);
 		m_pD3DFont->InitDeviceObjects(pD3DDevice);
 		m_pD3DFont->RestoreDeviceObjects();
 	}
 
-	m_pD3DFont->GetTextExtent("W",&size);
+	if (m_pD3DFont) {
+		m_pD3DFont->GetTextExtent("W", &size);
+	} else {
+		size.cy = CHAT_FONT_SIZE + 4;
+	}
 
-	m_fDrawStartX		= 25.0f;
-	m_fDrawPadding		= 3.0f;
-	m_fDrawStartY		= 30.0f + ((size.cy+m_fDrawPadding) * MAX_DISP_MESSAGES);
+	m_fDrawStartX = 25.0f;
+	m_fDrawPadding = 3.0f;
+	m_fDrawStartY = 30.0f + ((size.cy + m_fDrawPadding) * MAX_DISP_MESSAGES);
 
 	m_szInputBuffer[0] = '\0';
 	m_dwDrawColor = D3DCOLOR_ARGB(255,255,255,255);
@@ -87,7 +91,7 @@ void CCmdWindow::Draw()
 	char tmp_buf[MAX_CMD_INPUT+3];
 
 	if(m_pD3DFont && m_bEnabled) {
-		sprintf(tmp_buf,"> %s_",m_szInputBuffer);
+		snprintf(tmp_buf, sizeof(tmp_buf), "> %s_", m_szInputBuffer);
 		m_pD3DFont->DrawText(m_fDrawStartX+1.0f,m_fDrawStartY+1.0f,m_dwBackgroundColor,
 			tmp_buf);
 		m_pD3DFont->DrawText(m_fDrawStartX,m_fDrawStartY,m_dwDrawColor,
@@ -121,8 +125,10 @@ void CCmdWindow::AddChar(char Char)
 void CCmdWindow::BackSpace()
 {
 	if(FALSE == m_bEnabled) return;
-	int iCurBufferLen = strlen(m_szInputBuffer);
-	m_szInputBuffer[iCurBufferLen - 1] = '\0';
+	const size_t currentLength = strlen(m_szInputBuffer);
+	if (currentLength > 0) {
+		m_szInputBuffer[currentLength - 1] = '\0';
+	}
 }		
 
 //----------------------------------------------------
@@ -181,7 +187,7 @@ CMDPROC CCmdWindow::GetCmdHandler(PCHAR szCmdName)
 {
 	int x=0;
 	while(x!=m_iCmdCount) {
-		if(!stricmp(szCmdName,m_szCmdNames[x])) {
+		if(!_stricmp(szCmdName, m_szCmdNames[x])) {
 			return m_pCmds[x];
 		}
 		x++;
