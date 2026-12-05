@@ -245,7 +245,7 @@ void CLaunch3Dlg::OnButton2()
 void CLaunch3Dlg::OnHelpButton() 
 {
 	//ShellExecute(m_hWnd, "open","vcmp\\vc-mp.chm", NULL, NULL, SW_SHOWNORMAL);	
-	HtmlHelp(m_hWnd,"vcmp\\vc-mp.chm",HH_DISPLAY_TOPIC,0);
+	::HtmlHelpA(m_hWnd, "vcmp\\vc-mp.chm", HH_DISPLAY_TOPIC, 0);
 }
 
 void CLaunch3Dlg::OnStartServer()
