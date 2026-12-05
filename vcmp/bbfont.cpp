@@ -80,7 +80,7 @@ float CBBFont::Draw(char* pText, float fYOffset, DWORD dwColor)
 	}
 	fX = -(fX / 2);
 
-	for (i=0; i<len; i++)
+	for (int i=0; i<len; i++)
 	{
 		InitQuad(pText[i], fX, fYOffset, vert_ptr);
 		fX += (float)m_Metrics[pText[i]] * m_fScale;
