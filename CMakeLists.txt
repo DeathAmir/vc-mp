@@ -72,6 +72,7 @@ target_include_directories(vcmp PRIVATE
 )
 target_compile_definitions(vcmp PRIVATE WIN32 _WIN32 _WINDOWS NDEBUG)
 target_compile_options(vcmp PRIVATE /W3 /EHsc)
+target_link_options(vcmp PRIVATE /SAFESEH:NO /NODEFAULTLIB:LIBC)
 target_link_directories(vcmp PRIVATE
   "${CMAKE_SOURCE_DIR}/jpeg"
   "${CMAKE_SOURCE_DIR}/vcmp/d3d8"
