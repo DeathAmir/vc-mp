@@ -86,20 +86,69 @@ jobs:
           cmake --build build --config Release --parallel 8 --verbose
           if ($LASTEXITCODE -ne 0) { throw "VC-MP Win32 build failed (exit $LASTEXITCODE)." }
 
-      - name: Verify build outputs
+      - name: Assemble complete Windows package
         shell: pwsh
         run: |
-          $out = "build/artifacts"
-          $expected = @("vcmp-svr.exe", "rcon.exe", "vcmp.flt")
-          foreach ($name in $expected) {
-            $file = Join-Path $out $name
-            if (-not (Test-Path $file)) { throw "Expected build output was not produced: $name" }
-            $item = Get-Item $file
-            if ($item.Length -le 0) { throw "Build output is empty: $name" }
-            Write-Host "$($item.Name): $($item.Length) bytes"
+          $artifacts = "build/artifacts"
+          $package = "build/package"
+          New-Item -ItemType Directory -Force $package | Out-Null
+          New-Item -ItemType Directory -Force (Join-Path $package "mss") | Out-Null
+          New-Item -ItemType Directory -Force (Join-Path $package "vcmp") | Out-Null
+
+          $requiredBinaries = @("vc-mp.exe", "vcmp-svr.exe", "rcon.exe", "vcmp.flt")
+          foreach ($name in $requiredBinaries) {
+            $source = Join-Path $artifacts $name
+            if (-not (Test-Path $source)) { throw "Required Win32 binary was not built: $name" }
+            if ((Get-Item $source).Length -le 0) { throw "Build output is empty: $name" }
           }
 
-      - name: Upload Win32 binaries
+          Copy-Item (Join-Path $artifacts "vc-mp.exe") $package
+          Copy-Item (Join-Path $artifacts "vcmp-svr.exe") $package
+          Copy-Item (Join-Path $artifacts "rcon.exe") $package
+          Copy-Item (Join-Path $artifacts "vcmp.flt") (Join-Path $package "mss/vcmp.flt")
+          Copy-Item "server/server.ini" (Join-Path $package "server.ini")
+          Copy-Item "server/server.ini" (Join-Path $package "vcmp/vanilla.ini")
+          Copy-Item "WINDOWS-RELEASE-README.txt" (Join-Path $package "README.txt")
+          Copy-Item "README.md" (Join-Path $package "SOURCE-README.md")
+          Copy-Item "readme.txt" (Join-Path $package "SOURCE-readme.txt")
+
+          Get-ChildItem $artifacts -Filter "*.dll" -File | ForEach-Object {
+            Copy-Item $_.FullName $package
+          }
+
+          $expected = @(
+            "vc-mp.exe",
+            "vcmp-svr.exe",
+            "rcon.exe",
+            "mss/vcmp.flt",
+            "server.ini",
+            "vcmp/vanilla.ini",
+            "README.txt"
+          )
+          foreach ($relative in $expected) {
+            $file = Join-Path $package $relative
+            if (-not (Test-Path $file)) { throw "Package is missing required file: $relative" }
+            $item = Get-Item $file
+            if ($item.Length -le 0) { throw "Package file is empty: $relative" }
+            Write-Host "$relative : $($item.Length) bytes"
+          }
+
+          $zip = "build/vc-mp-win32-release.zip"
+          Compress-Archive -Path (Join-Path $package "*") -DestinationPath $zip -Force
+          if (-not (Test-Path $zip) -or (Get-Item $zip).Length -le 0) {
+            throw "Release ZIP was not created."
+          }
+          Write-Host "Release ZIP: $((Get-Item $zip).Length) bytes"
+
+      - name: Upload complete Win32 package
+        uses: actions/upload-artifact@v4
+        with:
+          name: vc-mp-win32-release
+          path: |
+            build/vc-mp-win32-release.zip
+            build/package/**
+          if-no-files-found: error
+          retention-days: 14
         uses: actions/upload-artifact@v4
         with:
           name: vc-mp-win32-release
