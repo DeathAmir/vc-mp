@@ -42,20 +42,28 @@ int CGameModeGeneric::Init()
 
 	while(x<=iSpawnConfigCount) {
 		szSpawnConf = pServerConfig->GetConfigEntryAsString("CLASS",x);
-		if(szSpawnConf != NULL) {
-			sscanf(szSpawnConf,"%d%u%f%f%f%f%d%d%d%d%d%d",
-				&m_AvailableSpawns[x - 1].byteTeam,
-				&m_AvailableSpawns[x - 1].byteSkin,
-				&m_AvailableSpawns[x - 1].vecPos.X,
-				&m_AvailableSpawns[x - 1].vecPos.Y,
-				&m_AvailableSpawns[x - 1].vecPos.Z,
-				&m_AvailableSpawns[x - 1].fRotation,
-				&m_AvailableSpawns[x - 1].iSpawnWeapons[0],
-				&m_AvailableSpawns[x - 1].iSpawnWeaponsAmmo[0],
-				&m_AvailableSpawns[x - 1].iSpawnWeapons[1],
-				&m_AvailableSpawns[x - 1].iSpawnWeaponsAmmo[1],
-				&m_AvailableSpawns[x - 1].iSpawnWeapons[2],
-				&m_AvailableSpawns[x - 1].iSpawnWeaponsAmmo[2]);
+		if (szSpawnConf != NULL) {
+			unsigned int team = 0;
+			unsigned int skin = 0;
+			auto& spawn = m_AvailableSpawns[x - 1];
+			const int parsedFields = sscanf(szSpawnConf, "%u%u%f%f%f%f%d%d%d%d%d%d",
+				&team,
+				&skin,
+				&spawn.vecPos.X,
+				&spawn.vecPos.Y,
+				&spawn.vecPos.Z,
+				&spawn.fRotation,
+				&spawn.iSpawnWeapons[0],
+				&spawn.iSpawnWeaponsAmmo[0],
+				&spawn.iSpawnWeapons[1],
+				&spawn.iSpawnWeaponsAmmo[1],
+				&spawn.iSpawnWeapons[2],
+				&spawn.iSpawnWeaponsAmmo[2]);
+
+			if (parsedFields == 12 && team <= 255 && skin <= 255) {
+				spawn.byteTeam = static_cast<BYTE>(team);
+				spawn.byteSkin = static_cast<BYTE>(skin);
+			}
 		}
 		x++;
 	}
