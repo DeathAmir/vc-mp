@@ -54,6 +54,7 @@ add_executable(rcon ${RCON_SOURCES} ${RAKNET_SOURCES})
 target_include_directories(rcon PRIVATE
   "${CMAKE_SOURCE_DIR}"
   "${CMAKE_SOURCE_DIR}/rcon"
+  "${CMAKE_SOURCE_DIR}/server"
   "${CMAKE_SOURCE_DIR}/raknet"
 )
 target_compile_definitions(rcon PRIVATE WIN32 _WIN32 _CONSOLE NDEBUG)
