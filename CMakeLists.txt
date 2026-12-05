@@ -32,7 +32,6 @@ file(GLOB SERVER_SOURCES CONFIGURE_DEPENDS
 )
 file(GLOB RCON_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/rcon/*.cpp")
 file(GLOB VCMP_SOURCES CONFIGURE_DEPENDS
-  "${CMAKE_SOURCE_DIR}/vcmp/legacy_crt_compat.cpp"
   "${CMAKE_SOURCE_DIR}/vcmp/*.cpp"
   "${CMAKE_SOURCE_DIR}/vcmp/game/*.cpp"
   "${CMAKE_SOURCE_DIR}/vcmp/net/*.cpp"
