@@ -42,31 +42,50 @@ jobs:
           "install=$install" >> $env:GITHUB_OUTPUT
           "devenv=$devenv" >> $env:GITHUB_OUTPUT
 
-      - name: Prepare RakNet dependency
+      - name: Prepare matching RakNet dependency
         shell: pwsh
         run: |
-          if (-not (Test-Path "raknet\PacketEnumerations.h")) {
-            git clone --depth 1 https://github.com/facebookarchive/RakNet.git "$env:RUNNER_TEMP\RakNet"
-            $source = Join-Path $env:RUNNER_TEMP "RakNet\Source"
-            $include = Join-Path $env:RUNNER_TEMP "RakNet\Include"
-            if (-not (Test-Path $source)) { throw "RakNet Source directory is missing." }
-            New-Item -ItemType Directory -Force "raknet" | Out-Null
-            Copy-Item "$source\*" "raknet" -Recurse -Force
-            if (Test-Path $include) { Copy-Item "$include\*" "raknet" -Recurse -Force }
+          $dependency = Join-Path $env:RUNNER_TEMP "vcmp-raknet"
+          $raknetCommit = "aa81afa82f5c25d70a29f44ca877c66a3a0f6dcd"
+          git clone --filter=blob:none --no-checkout https://github.com/jack9267/vcmpserver.git $dependency
+          if ($LASTEXITCODE -ne 0) { throw "Could not clone the VC:MP-compatible RakNet source." }
+          git -C $dependency fetch --depth 1 origin $raknetCommit
+          if ($LASTEXITCODE -ne 0) { throw "Could not fetch the pinned RakNet revision." }
+          git -C $dependency checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) { throw "Could not checkout the pinned RakNet revision." }
+
+          $source = Join-Path $dependency "RakNet"
+          $packetFile = Join-Path $source "PacketEnumerations.h"
+          if (-not (Test-Path $packetFile)) { throw "Pinned RakNet source does not contain PacketEnumerations.h." }
+
+          $requiredFiles = @(
+            "AES128.cpp",
+            "DistributedNetworkObject.cpp",
+            "DistributedNetworkObjectManager.cpp",
+            "HuffmanEncodingTree.cpp",
+            "PacketEnumerations.h",
+            "RakClient.cpp",
+            "RakServer.cpp",
+            "SocketLayer.cpp"
+          )
+          foreach ($file in $requiredFiles) {
+            if (-not (Test-Path (Join-Path $source $file))) {
+              throw "Pinned RakNet dependency is missing required file: $file"
+            }
           }
 
-          $packetFile = "raknet\PacketEnumerations.h"
-          if (-not (Test-Path $packetFile)) { throw "RakNet PacketEnumerations.h was not found." }
           $packetText = Get-Content $packetFile -Raw
           $ids = @("ID_PLAYER_SYNC", "ID_VEHICLE_SYNC", "ID_PASSENGER_SYNC", "ID_RCON_COMMAND", "ID_RCON_RESPONSE")
           foreach ($id in $ids) {
             if ($packetText -notmatch "\b$id\b") {
-              if ($packetText -notmatch "ID_USER_PACKET_ENUM") { throw "Cannot find ID_USER_PACKET_ENUM in RakNet packet definitions." }
-              $packetText = [regex]::Replace($packetText, "ID_USER_PACKET_ENUM", "ID_USER_PACKET_ENUM," + [Environment]::NewLine + "    $id", 1)
+              throw "Pinned RakNet packet definitions are missing required VC-MP ID: $id"
             }
           }
-          Set-Content -Path $packetFile -Value $packetText -NoNewline
-          Write-Host "RakNet dependency prepared and VC-MP packet IDs added."
+
+          New-Item -ItemType Directory -Force "raknet" | Out-Null
+          Copy-Item "$source\*" "raknet" -Recurse -Force
+          Write-Host "Installed the pinned RakNet revision $raknetCommit."
+          Write-Host "Verified VC-MP packet IDs and legacy source files."
 
       - name: Upgrade Visual C++ 6 workspace
         shell: pwsh
