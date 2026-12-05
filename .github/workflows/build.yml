@@ -149,9 +149,3 @@ jobs:
             build/package/**
           if-no-files-found: error
           retention-days: 14
-        uses: actions/upload-artifact@v4
-        with:
-          name: vc-mp-win32-release
-          path: build/artifacts/*
-          if-no-files-found: error
-          retention-days: 14
