@@ -32,6 +32,8 @@
 #define TEAM_KILL		  2
 #define SELF_KILL		  3
 
+class CPlayer;
+
 //----------------------------------------------------
 
 class CPlayerPool
