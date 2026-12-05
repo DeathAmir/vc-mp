@@ -32,6 +32,7 @@ file(GLOB SERVER_SOURCES CONFIGURE_DEPENDS
 )
 file(GLOB RCON_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/rcon/*.cpp")
 file(GLOB VCMP_SOURCES CONFIGURE_DEPENDS
+  "${CMAKE_SOURCE_DIR}/vcmp/legacy_crt_compat.cpp"
   "${CMAKE_SOURCE_DIR}/vcmp/*.cpp"
   "${CMAKE_SOURCE_DIR}/vcmp/game/*.cpp"
   "${CMAKE_SOURCE_DIR}/vcmp/net/*.cpp"
@@ -61,6 +62,8 @@ target_compile_options(rcon PRIVATE /W3 /EHsc)
 target_link_libraries(rcon PRIVATE wsock32)
 
 add_library(vcmp MODULE ${VCMP_SOURCES} ${RAKNET_SOURCES} vcmp/exceptbox.rc)
+find_package(JPEG REQUIRED)
+
 target_include_directories(vcmp PRIVATE
   "${CMAKE_SOURCE_DIR}"
   "${CMAKE_SOURCE_DIR}/vcmp"
@@ -68,18 +71,16 @@ target_include_directories(vcmp PRIVATE
   "${CMAKE_SOURCE_DIR}/vcmp/net"
   "${CMAKE_SOURCE_DIR}/vcmp/d3d8/include"
   "${CMAKE_SOURCE_DIR}/raknet"
-  "${CMAKE_SOURCE_DIR}/jpeg"
 )
 target_compile_definitions(vcmp PRIVATE WIN32 _WIN32 _WINDOWS NDEBUG)
 target_compile_options(vcmp PRIVATE /W3 /EHsc)
 target_link_options(vcmp PRIVATE /SAFESEH:NO /NODEFAULTLIB:LIBC /NODEFAULTLIB:libci)
 target_link_directories(vcmp PRIVATE
-  "${CMAKE_SOURCE_DIR}/jpeg"
   "${CMAKE_SOURCE_DIR}/vcmp/d3d8"
 )
 target_link_libraries(vcmp PRIVATE
   wsock32
-  libjpeg
+  JPEG::JPEG
   d3dx8
   dxguid
   advapi32
