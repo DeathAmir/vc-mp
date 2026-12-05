@@ -1,0 +1,113 @@
+name: VC-MP Legacy Win32 Build
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "**.cpp"
+      - "**.h"
+      - "**.dsp"
+      - "**.dsw"
+      - ".github/workflows/**"
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vcmp-build-\${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Locate Visual Studio
+        id: vs
+        shell: pwsh
+        run: |
+          $vswhere = "$\{env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $install = & $vswhere -latest -products '*' -requires Microsoft.Component.MSBuild -property installationPath
+          if (-not $install) { throw "Visual Studio with MSBuild was not found." }
+          $devenv = Join-Path $install "Common7\IDE\devenv.com"
+          if (-not (Test-Path $devenv)) { throw "Visual Studio IDE is required to upgrade the legacy VC6 workspace." }
+          "install=$install" >> $env:GITHUB_OUTPUT
+          "devenv=$devenv" >> $env:GITHUB_OUTPUT
+
+      - name: Prepare RakNet dependency
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "raknet\PacketEnumerations.h")) {
+            git clone --depth 1 https://github.com/facebookarchive/RakNet.git "$env:RUNNER_TEMP\RakNet"
+            $source = Join-Path $env:RUNNER_TEMP "RakNet\Source"
+            $include = Join-Path $env:RUNNER_TEMP "RakNet\Include"
+            if (-not (Test-Path $source)) { throw "RakNet Source directory is missing." }
+            New-Item -ItemType Directory -Force "raknet" | Out-Null
+            Copy-Item "$source\*" "raknet" -Recurse -Force
+            if (Test-Path $include) { Copy-Item "$include\*" "raknet" -Recurse -Force }
+          }
+
+          $packetFile = "raknet\PacketEnumerations.h"
+          if (-not (Test-Path $packetFile)) { throw "RakNet PacketEnumerations.h was not found." }
+          $packetText = Get-Content $packetFile -Raw
+          $ids = @("ID_PLAYER_SYNC", "ID_VEHICLE_SYNC", "ID_PASSENGER_SYNC", "ID_RCON_COMMAND", "ID_RCON_RESPONSE")
+          foreach ($id in $ids) {
+            if ($packetText -notmatch "\b$id\b") {
+              if ($packetText -notmatch "ID_USER_PACKET_ENUM") { throw "Cannot find ID_USER_PACKET_ENUM in RakNet packet definitions." }
+              $packetText = [regex]::Replace($packetText, "ID_USER_PACKET_ENUM", "ID_USER_PACKET_ENUM," + [Environment]::NewLine + "    $id", 1)
+            }
+          }
+          Set-Content -Path $packetFile -Value $packetText -NoNewline
+          Write-Host "RakNet dependency prepared and VC-MP packet IDs added."
+
+      - name: Upgrade Visual C++ 6 workspace
+        shell: pwsh
+        run: |
+          $devenv = "\${{ steps.vs.outputs.devenv }}"
+          & $devenv /Upgrade "$env:GITHUB_WORKSPACE\vcmp.dsw"
+          if ($LASTEXITCODE -ne 0) { throw "Visual Studio could not upgrade vcmp.dsw (exit $LASTEXITCODE)." }
+          $solution = Join-Path $env:GITHUB_WORKSPACE "vcmp.sln"
+          if (-not (Test-Path $solution)) {
+            $solution = Get-ChildItem -Path . -Filter "*.sln" -Recurse | Select-Object -First 1 -ExpandProperty FullName
+          }
+          if (-not $solution) { throw "Workspace upgrade did not produce a solution file." }
+          "solution=$solution" >> $env:GITHUB_ENV
+          Write-Host "Upgraded solution: $solution"
+
+      - name: Build Release Win32
+        shell: pwsh
+        run: |
+          $msbuild = Join-Path "\${{ steps.vs.outputs.install }}" "MSBuild\Current\Bin\MSBuild.exe"
+          & $msbuild "$env:solution" /m /p:Configuration=Release /p:Platform=Win32 /p:WindowsTargetPlatformVersion=10.0 /verbosity:minimal /nologo
+          if ($LASTEXITCODE -ne 0) { throw "VC-MP Release Win32 build failed (exit $LASTEXITCODE)." }
+
+      - name: Collect binaries
+        shell: pwsh
+        run: |
+          $out = "artifacts"
+          New-Item -ItemType Directory -Force $out | Out-Null
+          $patterns = @("vc-mp.flt", "vcmp.flt", "vcmp-svr.exe", "server.exe", "rcon.exe", "vc-mp.exe", "launch3.exe")
+          foreach ($pattern in $patterns) {
+            Get-ChildItem -Path . -Filter $pattern -File -Recurse -ErrorAction SilentlyContinue |
+              Where-Object { $_.FullName -notmatch "\\artifacts\\" } |
+              Copy-Item -Destination $out -Force
+          }
+          $binaries = Get-ChildItem $out -File
+          if ($binaries.Count -eq 0) { throw "Build completed but no expected VC-MP binaries were produced." }
+          $binaries | ForEach-Object { Write-Host "$($_.Name) $($_.Length) bytes" }
+
+      - name: Upload Win32 binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: vc-mp-win32-release
+          path: artifacts/*
+          if-no-files-found: error
+          retention-days: 14
