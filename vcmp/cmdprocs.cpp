@@ -219,8 +219,10 @@ void cmdKickEm(PCHAR szCmd)
 		return;
 	}
 
-	BYTE bytePlayerID;
-	sscanf(szCmd,"%u",&bytePlayerID);
+	unsigned int parsedPlayerID = 0;
+	if (sscanf(szCmd, "%u", &parsedPlayerID) != 1 || parsedPlayerID > 255)
+		return;
+	BYTE bytePlayerID = (BYTE)parsedPlayerID;
 
 	RakNet::BitStream bsSend;
 
@@ -269,8 +271,10 @@ void cmdGetIP(PCHAR szCmd)
 		return;
 	}
 
-	BYTE bytePlayerID;
-	sscanf(szCmd,"%u",&bytePlayerID);
+	unsigned int parsedPlayerID = 0;
+	if (sscanf(szCmd, "%u", &parsedPlayerID) != 1 || parsedPlayerID > 255)
+		return;
+	BYTE bytePlayerID = (BYTE)parsedPlayerID;
 	
 	if(pNetGame) {
 		CPlayerPool *pPlayerPool = pNetGame->GetPlayerPool();
