@@ -8,6 +8,7 @@ endif()
 set(CMAKE_CXX_STANDARD 14)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS ON)
+set(CMAKE_MFC_FLAG 1)
 
 add_compile_definitions(_CRT_SECURE_NO_WARNINGS _WINSOCK_DEPRECATED_NO_WARNINGS)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/artifacts")
@@ -88,4 +89,26 @@ target_link_libraries(vcmp PRIVATE
 )
 set_target_properties(vcmp PROPERTIES PREFIX "" SUFFIX ".flt")
 
-message(STATUS "Configured VC-MP Win32 targets: vcmp-svr, rcon, vcmp.flt")
+add_executable(vcmp-launcher WIN32
+  launch3/StdAfx.cpp
+  launch3/launch3.cpp
+  launch3/launch3Dlg.cpp
+  launch3/launch3.rc
+)
+target_include_directories(vcmp-launcher PRIVATE
+  "${CMAKE_SOURCE_DIR}/launch3"
+)
+target_compile_definitions(vcmp-launcher PRIVATE WIN32 _WIN32 _WINDOWS NDEBUG)
+target_compile_options(vcmp-launcher PRIVATE /W3 /EHsc)
+target_link_libraries(vcmp-launcher PRIVATE
+  htmlhelp
+  shell32
+  advapi32
+  comctl32
+)
+set_target_properties(vcmp-launcher PROPERTIES
+  OUTPUT_NAME "vc-mp"
+  MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>"
+)
+
+message(STATUS "Configured VC-MP Win32 targets: vc-mp.exe, vcmp-svr.exe, rcon.exe, vcmp.flt")
