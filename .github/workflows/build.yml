@@ -68,10 +68,16 @@ jobs:
           Copy-Item "$source\*" "raknet" -Recurse -Force
           Write-Host "Installed pinned RakNet revision $raknetCommit."
 
+      - name: Install modern JPEG dependency
+        shell: pwsh
+        run: |
+          vcpkg install libjpeg-turbo:x86-windows --disable-metrics
+          if ($LASTEXITCODE -ne 0) { throw "Could not install the Win32 JPEG dependency (exit $LASTEXITCODE)." }
+
       - name: Configure Win32 build
         shell: pwsh
         run: |
-          cmake -S . -B build -A Win32 -DCMAKE_CONFIGURATION_TYPES=Release
+          cmake -S . -B build -A Win32 -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x86-windows -DCMAKE_CONFIGURATION_TYPES=Release
           if ($LASTEXITCODE -ne 0) { throw "CMake configuration failed (exit $LASTEXITCODE)." }
 
       - name: Build VC-MP targets
